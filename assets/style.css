@@ -422,3 +422,94 @@ form.join-form{max-width:560px}
   font-size:13px;color:var(--muted);
 }
 .footer-line .motto{color:var(--gold-deep);letter-spacing:.12em}
+
+/* ============================================================
+   MONOCHROME + READING THEME + ENTRANCE BUBBLE
+   (Trevor's rulings, Dec 11, 2026)
+   - United World Earth is black and white only. No color,
+     including the logo. Gold and cyan are retired here.
+   - Readers choose their side: white on black (dark, the
+     news default) or black on white (light) — the header
+     Light/Dark switch remembers the choice on the device.
+   - Article text is set like a book: a fine serif, generous
+     leading, comfortable size.
+   - After the logo entrance, a transparent login bubble
+     rises over an animated starfield, the Earth at center;
+     entering takes you to the news scrolling dashboard.
+   ============================================================ */
+:root{
+  --bg:#050505; --bg-2:#0a0a0a; --panel:#101010; --panel-line:#2b2b2b;
+  --ink:#f4f4f4; --ink-soft:#d8d8d8; --muted:#a3a3a3;
+  --gold:#ffffff; --gold-deep:#e2e2e2; --cyan:#cfcfcf; --cyan-deep:#f0f0f0;
+}
+body{background:var(--bg)}
+.site-header{background:rgba(5,5,5,.94)}
+.form-error,.chain-bad{color:#d9d9d9}
+.wx-error{border-color:#d9d9d9;background:rgba(255,255,255,.05)}
+img,canvas,.leaflet-tile{filter:grayscale(1)}
+body.uwe-light{
+  --bg:#ffffff; --bg-2:#f6f6f6; --panel:#ffffff; --panel-line:#dcdcdc;
+  --ink:#0b0b0b; --ink-soft:#242424; --muted:#5f5f5f;
+  --gold:#0b0b0b; --gold-deep:#000000; --cyan:#333333; --cyan-deep:#0b0b0b;
+}
+body.uwe-light .site-header{background:rgba(255,255,255,.94)}
+body.uwe-light .btn{color:#f7f7f7}
+body.uwe-light .btn:hover{color:#f7f7f7}
+body.uwe-light .btn.ghost{color:var(--ink)}
+body.uwe-light .unit-toggle button[aria-pressed="true"]{color:#f7f7f7}
+body.uwe-light .wx-error{border-color:#242424;background:rgba(0,0,0,.04)}
+.theme-toggle{
+  background:none;border:1px solid var(--panel-line);border-radius:8px;
+  color:var(--ink);font-size:13px;letter-spacing:.18em;text-transform:uppercase;
+  padding:10px 14px;cursor:pointer;min-height:44px;
+}
+/* ---------- reading typography ---------- */
+.body{
+  font-family:Georgia,"Iowan Old Style",Palatino,"Palatino Linotype","Times New Roman",serif;
+  font-size:1.16rem;line-height:1.78;
+}
+/* ---------- the entrance login bubble ---------- */
+.uwe-bubble-overlay{
+  position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+}
+.uwe-bubble-overlay[hidden]{display:none}
+.uwe-stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.uwe-bubble{
+  position:relative;width:min(430px,92vw);max-height:88vh;overflow:auto;
+  border-radius:22px;border:1px solid rgba(255,255,255,.30);
+  background:rgba(12,12,12,.55);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  color:#f4f4f4;padding:26px 26px 20px;box-shadow:0 30px 80px rgba(0,0,0,.55);
+  animation:uweBubbleIn .55s cubic-bezier(.2,.9,.25,1.15);
+}
+@keyframes uweBubbleIn{from{transform:scale(.86) translateY(16px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+body.uwe-light .uwe-bubble{background:rgba(255,255,255,.66);color:#0b0b0b;border-color:rgba(0,0,0,.28)}
+.uwe-bubble-x{
+  position:absolute;top:8px;right:12px;background:none;border:none;color:inherit;
+  font-size:26px;line-height:1;cursor:pointer;padding:8px;z-index:2;opacity:.8;
+}
+.uwe-bubble-emblem{
+  display:block;width:118px;height:118px;object-fit:cover;border-radius:24px;
+  margin:4px auto 8px;box-shadow:0 0 44px rgba(255,255,255,.22);
+  animation:uweEarthFloat 7s ease-in-out infinite;
+}
+@keyframes uweEarthFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.uwe-bubble-kicker{text-align:center;letter-spacing:.32em;text-transform:uppercase;font-size:11px;opacity:.72;margin:0}
+.uwe-bubble-title{
+  text-align:center;font-family:Georgia,"Times New Roman",serif;font-weight:600;
+  font-size:26px;margin:6px 0 4px;
+}
+.uwe-bubble-tabs{display:flex;gap:8px;justify-content:center;margin:12px 0 14px}
+.bub-tab{
+  background:none;border:1px solid rgba(255,255,255,.35);color:inherit;border-radius:999px;
+  padding:8px 18px;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;cursor:pointer;min-height:40px;
+}
+.bub-tab.is-on{background:#f4f4f4;color:#0b0b0b;font-weight:700}
+body.uwe-light .bub-tab{border-color:rgba(0,0,0,.35)}
+body.uwe-light .bub-tab.is-on{background:#0b0b0b;color:#f7f7f7}
+.uwe-bubble .btn{display:block;text-align:center;margin-top:10px;width:100%}
+.uwe-bubble .form-note{text-align:center}
+@media (prefers-reduced-motion: reduce){
+  .uwe-bubble{animation:none}
+  .uwe-bubble-emblem{animation:none}
+}
