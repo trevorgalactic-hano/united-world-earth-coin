@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Wallet — United World Earth Coin</title>
+<meta name="description" content="The United World Earth Coin wallet: your balance, the live mining desk, your hash-chained ledger, and wallet-to-wallet sends sealed at the point of transaction. Sign in with your United World Earth membership.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap header-in">
+    <a class="brand" href="index.html" aria-label="United World Earth Coin wallet — home">
+      <span class="brand-name">UNITED <span class="w-gold">WORLD</span> EARTH</span>
+      <span class="brand-sub" style="display:block">Coin Wallet — <b>coin.unitedworldearth.com</b></span>
+    </a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="main-nav">Menu</button>
+    <nav class="main-nav" id="main-nav" aria-label="Main">
+      <ul>
+        <li><a href="index.html" aria-current="page">Wallet</a></li>
+        <li><a href="https://unitedworldearth.com/coin.html">The Coin's Story</a></li>
+        <li><a href="https://unitedworldearth.com/">United World Earth</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="member-row">
+    <div class="wrap"><span class="member-chip" id="member-chip"></span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <p class="kicker gold">United World Earth Coin</p>
+  <h1>Your wallet</h1>
+
+  <div id="auth-forms">
+    <p class="lede">This is your United World Earth Coin wallet — sign in or join to open it. Your balance, the live mining desk, your ledger, and your sends live behind your own login: the same email and password as your United World Earth membership.</p>
+    <p>The coin is this platform's own currency, mined by your presence and traded between members for information, news, media, and knowledge. The full story — how mining works, the photographic seal, and the public issuance record — lives at <a href="https://unitedworldearth.com/coin.html">unitedworldearth.com/coin</a>.</p>
+
+    <form class="join-form" id="join-form" novalidate>
+      <h2 style="margin-top:0">Join — create your wallet</h2>
+      <div class="field">
+        <label for="j-name">Your name (optional)</label>
+        <input type="text" id="j-name" name="name" autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="j-email">Email address — your login</label>
+        <input type="email" id="j-email" name="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="j-password">Password</label>
+        <input type="password" id="j-password" name="password" autocomplete="new-password" required>
+      </div>
+      <div class="check-field">
+        <input type="checkbox" id="j-consent" name="consent" required>
+        <label for="j-consent">Add me to the United World Earth member roll and the United World Earth mailing list. I understand my email address is my login, and I can be removed at any time — the removal form is on the Join page.</label>
+      </div>
+      <p class="form-error" id="j-status" role="alert"></p>
+      <button class="btn" type="submit">Create my account &amp; wallet</button>
+      <p class="form-note" style="margin-top:14px">Your password is handled only by the site's sign-in service (Supabase Auth), which stores it hashed — this page never stores it, logs it, or sends it anywhere else.</p>
+    </form>
+
+    <hr class="rule">
+
+    <form class="join-form" id="signin-form" novalidate>
+      <h2 style="margin-top:0">Already a member? Sign in</h2>
+      <div class="field">
+        <label for="s-email">Email address</label>
+        <input type="email" id="s-email" name="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="s-password">Password</label>
+        <input type="password" id="s-password" name="password" autocomplete="current-password" required>
+      </div>
+      <p class="form-error" id="s-status" role="alert"></p>
+      <button class="btn ghost" type="submit">Sign in</button>
+    </form>
+  </div>
+
+  <div id="member-area" hidden>
+    <h2 style="margin-top:0" id="m-name">Welcome.</h2>
+    <p>Signed in as <strong id="m-email"></strong> — your email is your login. This wallet is the same wallet everywhere: your balance here is your balance on the main site, because both doors read the same ledger.</p>
+
+    <div class="member-wallet">
+      <p class="learn-label" style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-deep);margin:0 0 6px">Balance</p>
+      <p class="wallet-balance"><span class="js-balance">—</span> <span class="wallet-unit">United World Earth Coins</span></p>
+      <p class="form-error" id="wallet-note"></p>
+    </div>
+
+    <div class="panel">
+      <p class="learn-label" style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-deep);margin:0 0 6px">The Mining Desk</p>
+      <h2 style="margin-top:0">Mining, live</h2>
+      <p>Status: <strong id="mine-status">—</strong></p>
+      <div class="wx-now-grid">
+        <div class="wx-stat"><p class="wx-stat-label">Time present this session</p><p class="wx-stat-value" id="mine-time">0:00</p></div>
+        <div class="wx-stat"><p class="wx-stat-label">Blocks sealed this session</p><p class="wx-stat-value" id="mine-blocks">0</p></div>
+        <div class="wx-stat"><p class="wx-stat-label">Coins earned this session</p><p class="wx-stat-value" id="mine-earned">0</p></div>
+        <div class="wx-stat"><p class="wx-stat-label">Wallet balance</p><p class="wx-stat-value"><span class="js-balance">—</span></p></div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="mine-progress"></div></div>
+      <p class="mine-progress">Next block: <span id="mine-next">—</span> · 1 block = 6 minutes of presence = 10 coins · 10 blocks = 1 hour = 100 coins. Presence counts only while this page is open and visible; hiding the tab pauses mining, and the desk says so.</p>
+      <p class="mine-progress">Every coin this desk mints is counted in the <a href="https://unitedworldearth.com/coin.html#transparency">public issuance record</a>.</p>
+    </div>
+
+    <div class="panel">
+      <p class="learn-label" style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-deep);margin:0 0 6px">Send coins</p>
+      <h2 style="margin-top:0">Wallet to wallet</h2>
+      <p>Send United World Earth Coins to any member by their login email — for information, knowledge, and technology across the platform. You can never send more than you hold.</p>
+      <form class="join-form" id="send-form" novalidate>
+        <div class="field">
+          <label for="send-email">Recipient's login email</label>
+          <input type="email" id="send-email" name="to" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="send-amount">Amount (whole coins)</label>
+          <input type="number" id="send-amount" name="amount" min="1" step="1" required>
+        </div>
+        <p class="form-error" id="send-status" role="alert"></p>
+        <button class="btn" type="submit">Review the send</button>
+      </form>
+      <div class="send-review" id="send-review" hidden>
+        <p id="review-text"></p>
+        <p><strong>The photographic seal.</strong> At the moment of the transaction, your device camera opens for a live photo. Where your browser supports it, an on-device presence check runs (a face present in frame). The photo's SHA-256 fingerprint is computed on this device and written into both ledger entries as the seal. <strong>The photo itself never leaves your device</strong> — it is never uploaded and never stored. No camera? You can confirm by typing instead, and the entry will be marked honestly: <em>seal: device confirmation (no camera)</em>.</p>
+        <button class="btn" type="button" id="seal-start">Continue to the photographic seal</button>
+        <div style="margin-top:14px">
+          <video id="seal-video" autoplay playsinline muted hidden style="width:100%;max-width:420px;border-radius:12px;border:1px solid var(--panel-line)"></video>
+          <p class="form-note" id="seal-status" role="alert" style="margin-top:10px"></p>
+          <div class="btn-row">
+            <button class="btn" type="button" id="seal-capture" hidden>Take my photo &amp; send</button>
+          </div>
+          <div id="seal-type-wrap" hidden>
+            <div class="field">
+              <label for="seal-type-input">Type SEND to confirm without a camera</label>
+              <input type="text" id="seal-type-input" autocomplete="off">
+            </div>
+            <button class="btn" type="button" id="seal-type-confirm">Confirm &amp; send</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn ghost" type="button" id="send-cancel">Cancel — send nothing</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <p class="learn-label" style="font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold-deep);margin:0 0 6px">The Ledger</p>
+      <h2 style="margin-top:0">Your history, hash-chained</h2>
+      <p id="chain-status" class="chain-ok"></p>
+      <ul class="ledger" id="ledger-list">
+        <li><span>Your movements will appear here.</span></li>
+      </ul>
+      <p class="small">Every entry carries the hash of the one before it. Your device re-verifies the whole chain each time this page loads — the verdict above is computed here, from your own record.</p>
+      <div class="btn-row">
+        <button class="btn ghost" type="button" id="m-signout">Sign out</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="learn">
+    <p class="learn-label">What this page teaches</p>
+    <p><strong>A wallet is a key, not a vault:</strong> nothing about your coins lives on this page or in your browser — the balance and the ledger live in the platform's records, and your login is the key that opens them. That's why the same balance greets you here and on the main site: two doors, one wallet, one chained record.</p>
+  </div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <h4>United World Earth Coin</h4>
+        <p>The wallet of the United World Earth Coin — a platform currency of <strong>GALA♾️ Galactic Media Company</strong>. Mined by presence, held by members, exchanged between members. Not legal tender, never sold, not an investment, no cash value.</p>
+      </div>
+      <div>
+        <h4>Doors</h4>
+        <ul>
+          <li><a href="https://unitedworldearth.com/coin.html">The Coin's Story</a></li>
+          <li><a href="https://unitedworldearth.com/">United World Earth</a></li>
+          <li><a href="https://unitedworldearth.com/news.html">Enchanted News Network</a></li>
+          <li><a href="https://unitedworldearth.com/join.html">Join / Membership</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>The fine print, in plain sight</h4>
+        <p>The United World Earth Coin is a concept-stage platform currency. It exists only inside this platform. The photographic seal stores a photo's fingerprint only — the photo itself never leaves your device.</p>
+      </div>
+    </div>
+    <div class="footer-line">
+      <span>© <span id="footer-year">2026</span> GALA♾️ Galactic Media Company · United World Earth</span>
+      <span class="motto">Freedom, Liberty and Justice for all. One World United.</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/site.js"></script>
+<script src="assets/vendor/supabase/2.120.0/supabase.js"></script>
+<script src="assets/member.js"></script>
+</body>
+</html>
