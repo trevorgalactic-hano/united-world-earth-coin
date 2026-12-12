@@ -86,6 +86,8 @@
   var blocksSession = parseInt(sGet("uweBlocksSession") || "0", 10) || 0;
   var earnedSession = parseInt(sGet("uweEarnedSession") || "0", 10) || 0;
   var lastTick = null;
+  var doorOpen = false; /* the live mint bar waits at the door (Trevor, Dec 12, 2026):
+     it shows only after this visit's entrance / log-in moment, never before it. */
 
   function client() {
     if (sb) { return sb; }
@@ -318,7 +320,10 @@
      domain: while a member is signed in and present, it shows the mint
      running live — the presence timer, the countdown to the next block,
      and the coins acquired. Hidden when signed out; mining itself still
-     only counts while the tab is visible, exactly as the desk states. */
+     only counts while the tab is visible, exactly as the desk states.
+     Dec 12, 2026: the bar also waits at the door — on a page with an
+     entrance it appears only once the entrance has finished or the
+     member has come through it (doorOpen), never before log-in. */
   var mintBar = null, mintEls = null;
   function ensureMintBar() {
     if (mintBar) { return mintBar; }
@@ -348,7 +353,7 @@
   function renderMintBar() {
     var bar = ensureMintBar();
     if (!bar) { return; }
-    var on = !!session;
+    var on = !!session && doorOpen;
     bar.hidden = !on;
     document.body.classList.toggle("uwe-mintpad", on);
     if (!on || !mintEls) { return; }
@@ -749,6 +754,7 @@
 
   /* ---------- homepage: logo entrance + the ask ---------- */
   function closeEntrance() {
+    doorOpen = true; renderMintBar();
     var p = $("ask-panel"), i = $("intro");
     if (p) { p.hidden = true; p.classList.remove("overlay"); }
     if (i) { i.classList.remove("backdrop"); i.hidden = true; }
@@ -803,7 +809,7 @@
         if (si) { si.hidden = false; }
       });
     }
-    if (!intro) { renderSession(); return; }
+    if (!intro) { doorOpen = true; renderSession(); renderMintBar(); return; }
     var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     /* Trevor, Dec 11, 2026 (launch night, refined): the entrance animation
        plays, and THEN the main page loads with the log-in / sign-up panel on
@@ -812,12 +818,13 @@
        asks once per session. Join / sign-in also lives in the menu, and
        membership is needed only at the Intelligence Desk. */
     function routeAfterIntro() { return false; }
-    if (reduced) { intro.hidden = true; renderSession(); showAsk(); return; }
+    if (reduced) { doorOpen = true; intro.hidden = true; renderSession(); showAsk(); return; }
     intro.hidden = false;
     var finished = false;
     function finish() {
       if (finished) { return; }
       finished = true;
+      doorOpen = true;
       intro.classList.add("done");
       renderSession();
       var willAsk = askPanel && !session && !sGet("uweAskDismissed");
