@@ -228,6 +228,7 @@
             var sign = r.kind === "sent" ? "−" : "+";
             var cls = r.kind === "sent" ? "amt" : "amt plus";
             var what = r.kind === "mined" ? "Mined — presence block" :
+              r.kind === "school" ? "School reward — " + esc(r.counterparty || "school work") :
               r.kind === "sent" ? "Sent to " + esc(r.counterparty || "a member") :
               "Received from " + esc(r.counterparty || "a member");
             var seal = r.kind === "mined" ? "" :
@@ -265,6 +266,44 @@
         "Your account is real and you are signed in. The coin ledger itself connects when the member-database step (one SQL run, staged for the site owner) is done — until then presence is shown on this device but no coins are credited, and this desk will never pretend otherwise." : "";
     }
   }
+  /* School rewards (Trevor's order, Dec 11, 2026): 10 coins for a finished
+     Learn workbook, 10 coins for a day's submitted School assignments.
+     Server-enforced once per label by uwe_append_reward (uwe-school-coins.sql). */
+  var UWE_REWARD_COINS = 10;
+  var rewarding = false;
+  function earnReward(label) {
+    label = String(label == null ? "" : label).replace(/^\s+|\s+$/g, "");
+    if (!label) { return Promise.resolve({ status: "error" }); }
+    if (!session) { return Promise.resolve({ status: "signed-out" }); }
+    if (walletMissing) { return Promise.resolve({ status: "not-connected" }); }
+    if (rewarding) { return Promise.resolve({ status: "busy" }); }
+    rewarding = true;
+    function proceed() {
+      var newSeq = headSeq + 1;
+      var newBal = balance + UWE_REWARD_COINS;
+      return sha256Hex(canonical({
+        user_id: session.user.id, seq: newSeq, kind: "school", amount: UWE_REWARD_COINS,
+        balance_after: newBal, transfer_id: "", counterparty: label, seal_hash: "", prev_hash: headHash
+      })).then(function (hash) {
+        return client().rpc("uwe_append_reward", {
+          p_label: label, p_entry_hash: hash, p_prev_hash: headHash, p_balance_after: newBal
+        }).then(function (res) {
+          rewarding = false;
+          if (res.error) {
+            var msg = (res.error.message || "") + " " + (res.error.details || "");
+            loadWallet();
+            return { status: msg.indexOf("already earned") >= 0 ? "already" : "error" };
+          }
+          balance = newBal; headHash = hash; headSeq = newSeq;
+          renderBalances(); renderLedger();
+          return { status: "earned", amount: UWE_REWARD_COINS };
+        });
+      }).catch(function () { rewarding = false; loadWallet(); return { status: "error" }; });
+    }
+    if (!walletReady) { return Promise.resolve(loadWallet()).then(proceed); }
+    return proceed();
+  }
+  window.UWEarn = earnReward;
   function sealBlock() {
     if (sealing || !session || !walletReady || walletMissing) { return; }
     if (presentMs - sealedMs < UWE_BLOCK_MS) { renderDesk(); return; }
