@@ -105,19 +105,31 @@
 
   /* ---------- header member chip (every page) ---------- */
   function renderChip() {
+    /* Trevor, Dec 11, 2026: the coin counter is hidden from the page and
+       the log out lives in the drop menu. The page bar retires; the menu
+       carries coins, identity, wallet and sign-out. */
     var chip = $("member-chip");
-    if (!chip) { return; }
+    if (chip) { chip.innerHTML = ""; chip.style.display = "none"; }
+    var nav = document.querySelector(".main-nav");
+    if (!nav) { return; }
+    var box = $("menu-member");
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "menu-member";
+      box.id = "menu-member";
+      nav.appendChild(box);
+    }
     if (session && session.user) {
       var bal = walletMissing ? "" :
         '<span class="chip-coins">' + fmtNum(balance) + " United World Earth Coins</span>";
-      chip.innerHTML = bal +
+      box.innerHTML = bal +
         "<span>Signed in as " + esc(session.user.email) + "</span>" +
         '<a href="join.html">My wallet</a>' +
-        '<button type="button" class="chip-btn" id="chip-signout">Sign out</button>';
-      var b = $("chip-signout");
+        '<button type="button" class="chip-btn" id="menu-signout">Sign out</button>';
+      var b = $("menu-signout");
       if (b) { b.addEventListener("click", signOut); }
     } else {
-      chip.innerHTML = '<span>Members earn United World Earth Coins by presence.</span>' +
+      box.innerHTML = '<span>Members earn United World Earth Coins by presence.</span>' +
         '<a href="join.html">Join</a><a href="join.html">Sign in</a>';
     }
   }
