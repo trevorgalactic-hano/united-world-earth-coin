@@ -431,6 +431,7 @@
         status.textContent = "Signed in. Welcome back.";
         form.reset();
         if (res.data && res.data.user) { addToRoll(res.data.user); }
+        if (ids.onSuccess) { ids.onSuccess(); }
       }, function (err) { busy = false; status.textContent = authErrorText(err, "signin"); });
     });
   }
@@ -664,41 +665,85 @@
   }
 
   /* ---------- homepage: logo entrance + the ask ---------- */
+  function closeEntrance() {
+    var p = $("ask-panel"), i = $("intro");
+    if (p) { p.hidden = true; p.classList.remove("overlay"); }
+    if (i) { i.classList.remove("backdrop"); i.hidden = true; }
+  }
   function initIntro() {
     var intro = $("intro");
     var askPanel = $("ask-panel");
     function showAsk() {
       if (!askPanel || session) { if (askPanel) { renderSession(); } return; }
       if (sGet("uweAskDismissed")) { askPanel.hidden = true; return; }
+      /* Trevor, Dec 11, 2026: the panel is a sign-in overlay standing on the
+         landing page, the shrunken animation turning behind it. Sign in is
+         the first face; creating an account is one tap inside it. */
+      askPanel.classList.add("overlay");
+      var si = $("ask-signin-wrap"), jw = $("ask-join-wrap");
+      if (si) { si.hidden = false; }
+      if (jw) { jw.hidden = true; }
       askPanel.hidden = false;
     }
     var notnow = $("ask-notnow");
     if (notnow) {
       notnow.addEventListener("click", function () {
         sSet("uweAskDismissed", "1");
-        if (askPanel) { askPanel.hidden = true; }
+        closeEntrance();
+      });
+    }
+    var askX = $("ask-x");
+    if (askX) {
+      askX.addEventListener("click", function () {
+        sSet("uweAskDismissed", "1");
+        closeEntrance();
       });
     }
     var memberClose = $("ask-member-close");
     if (memberClose) {
-      memberClose.addEventListener("click", function () { if (askPanel) { askPanel.hidden = true; } });
+      memberClose.addEventListener("click", function () { closeEntrance(); });
+    }
+    var toJoin = $("ask-to-join"), toSign = $("ask-to-signin");
+    if (toJoin) {
+      toJoin.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        var si = $("ask-signin-wrap"), jw = $("ask-join-wrap");
+        if (si) { si.hidden = true; }
+        if (jw) { jw.hidden = false; }
+      });
+    }
+    if (toSign) {
+      toSign.addEventListener("click", function (ev) {
+        ev.preventDefault();
+        var si = $("ask-signin-wrap"), jw = $("ask-join-wrap");
+        if (jw) { jw.hidden = true; }
+        if (si) { si.hidden = false; }
+      });
     }
     if (!intro) { renderSession(); return; }
     var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    /* Trevor, Dec 11, 2026 (launch night): the door is OPEN — visitors enter
-       the site without logging in. No redirect to the join page, no entrance
-       ask, no login bubble at the door. Join / sign-in lives in the menu for
-       whoever wants it; membership is needed only at the Intelligence Desk. */
+    /* Trevor, Dec 11, 2026 (launch night, refined): the entrance animation
+       plays, and THEN the main page loads with the log-in / sign-up panel on
+       it — an invitation with an X on it. X-ing out (or "Not now") closes the
+       panel and the main page stands open; nobody is ever gated. The panel
+       asks once per session. Join / sign-in also lives in the menu, and
+       membership is needed only at the Intelligence Desk. */
     function routeAfterIntro() { return false; }
-    if (reduced) { intro.hidden = true; renderSession(); return; }
+    if (reduced) { intro.hidden = true; renderSession(); showAsk(); return; }
     intro.hidden = false;
     var finished = false;
     function finish() {
       if (finished) { return; }
       finished = true;
       intro.classList.add("done");
-      setTimeout(function () { intro.hidden = true; }, 650);
       renderSession();
+      var willAsk = askPanel && !session && !sGet("uweAskDismissed");
+      if (willAsk) {
+        intro.classList.add("backdrop");
+        showAsk();
+      } else {
+        setTimeout(function () { intro.hidden = true; }, 650);
+      }
     }
     /* Trevor, Dec 11, 2026: the entrance plays through — no skip button,
        no click-to-dismiss, no Escape, and it plays on every visit. */
@@ -930,6 +975,8 @@
 
   /* ---------- wire everything ---------- */
   wireJoin({ form: "ask-form", email: "ask-email", password: "ask-password", consent: "ask-consent", status: "ask-status" });
+  wireSignIn({ form: "si-form", email: "si-email", password: "si-password", status: "si-status", onSuccess: function () { closeEntrance(); } });
+  wireForgot("si-forgot", "si-email", "si-status");
   wireJoin({ form: "join-form", email: "j-email", password: "j-password", name: "j-name", consent: "j-consent", status: "j-status" });
   wireSignIn({ form: "signin-form", email: "s-email", password: "s-password", status: "s-status" });
   wireForgot("s-forgot", "s-email", "s-status");
