@@ -36,7 +36,7 @@
 
   <div id="auth-forms">
     <p class="lede">This is your United World Earth Coin wallet — sign in or join to open it. Your balance, the live mining desk, your ledger, and your sends live behind your own login: the same email and password as your United World Earth membership.</p>
-    <p>The coin is this platform's own currency, mined by your presence and traded between members for information, news, media, and knowledge. The full story — how mining works, the photographic seal, and the public issuance record — lives at <a href="https://unitedworldearth.com/coin.html">unitedworldearth.com/coin</a>.</p>
+    <p>The coin is this platform's own currency, mined by your presence and traded between members for information, news, media, and knowledge. The full story — how mining works, the typed seal, and the public issuance record — lives at <a href="https://unitedworldearth.com/coin.html">unitedworldearth.com/coin</a>.</p>
 
     <div class="auth-toggle" style="display:flex;gap:10px;margin:18px 0 6px">
       <button class="btn" type="button" id="auth-tab-signin">Sign in</button>
@@ -127,17 +127,13 @@
       </form>
       <div class="send-review" id="send-review" hidden>
         <p id="review-text"></p>
-        <p><strong>The photographic seal.</strong> At the moment of the transaction, your device camera opens for a live photo. Where your browser supports it, an on-device presence check runs (a face present in frame). The photo's SHA-256 fingerprint is computed on this device and written into both ledger entries as the seal. <strong>The photo itself never leaves your device</strong> — it is never uploaded and never stored. No camera? You can confirm by typing instead, and the entry will be marked honestly: <em>seal: device confirmation (no camera)</em>.</p>
-        <button class="btn" type="button" id="seal-start">Continue to the photographic seal</button>
+        <p><strong>The seal.</strong> At the moment of the transaction, you confirm the send by typing SEND. The entry is marked honestly in both ledgers: <em>seal: device confirmation</em>. No camera opens and no photo is taken — the seal is your typed word, recorded at the point of transaction.</p>
+        <button class="btn" type="button" id="seal-start">Continue to the seal</button>
         <div style="margin-top:14px">
-          <video id="seal-video" autoplay playsinline muted hidden style="width:100%;max-width:420px;border-radius:12px;border:1px solid var(--panel-line)"></video>
           <p class="form-note" id="seal-status" role="alert" style="margin-top:10px"></p>
-          <div class="btn-row">
-            <button class="btn" type="button" id="seal-capture" hidden>Take my photo &amp; send</button>
-          </div>
           <div id="seal-type-wrap" hidden>
             <div class="field">
-              <label for="seal-type-input">Type SEND to confirm without a camera</label>
+              <label for="seal-type-input">Type SEND to confirm</label>
               <input type="text" id="seal-type-input" autocomplete="off">
             </div>
             <button class="btn" type="button" id="seal-type-confirm">Confirm &amp; send</button>
@@ -188,7 +184,7 @@
       </div>
       <div>
         <h4>The fine print, in plain sight</h4>
-        <p>The United World Earth Coin is a concept-stage platform currency. It exists only inside this platform. The photographic seal stores a photo's fingerprint only — the photo itself never leaves your device.</p>
+        <p>The United World Earth Coin is a concept-stage platform currency. It exists only inside this platform. The seal is a typed confirmation — no camera, no photo.</p>
       </div>
     </div>
     <div class="footer-line">
