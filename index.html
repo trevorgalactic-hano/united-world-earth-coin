@@ -38,7 +38,27 @@
     <p class="lede">This is your United World Earth Coin wallet — sign in or join to open it. Your balance, the live mining desk, your ledger, and your sends live behind your own login: the same email and password as your United World Earth membership.</p>
     <p>The coin is this platform's own currency, mined by your presence and traded between members for information, news, media, and knowledge. The full story — how mining works, the photographic seal, and the public issuance record — lives at <a href="https://unitedworldearth.com/coin.html">unitedworldearth.com/coin</a>.</p>
 
-    <form class="join-form" id="join-form" novalidate>
+    <div class="auth-toggle" style="display:flex;gap:10px;margin:18px 0 6px">
+      <button class="btn" type="button" id="auth-tab-signin">Sign in</button>
+      <button class="btn ghost" type="button" id="auth-tab-join">Join — sign up</button>
+    </div>
+    <p class="form-note" id="auth-toggle-note" style="margin:0 0 14px">Welcome back — sign in to open your wallet. New here? Switch to <strong>Join — sign up</strong>.</p>
+
+    <form class="join-form" id="signin-form" novalidate>
+      <h2 style="margin-top:0">Sign in to your wallet</h2>
+      <div class="field">
+        <label for="s-email">Email address</label>
+        <input type="email" id="s-email" name="email" autocomplete="email" required>
+      </div>
+      <div class="field">
+        <label for="s-password">Password</label>
+        <input type="password" id="s-password" name="password" autocomplete="current-password" required>
+      </div>
+      <p class="form-error" id="s-status" role="alert"></p>
+      <button class="btn ghost" type="submit">Sign in</button>
+    </form>
+
+    <form class="join-form" id="join-form" novalidate hidden>
       <h2 style="margin-top:0">Join — create your wallet</h2>
       <div class="field">
         <label for="j-name">Your name (optional)</label>
@@ -61,21 +81,7 @@
       <p class="form-note" style="margin-top:14px">Your password is handled only by the site's sign-in service (Supabase Auth), which stores it hashed — this page never stores it, logs it, or sends it anywhere else.</p>
     </form>
 
-    <hr class="rule">
 
-    <form class="join-form" id="signin-form" novalidate>
-      <h2 style="margin-top:0">Already a member? Sign in</h2>
-      <div class="field">
-        <label for="s-email">Email address</label>
-        <input type="email" id="s-email" name="email" autocomplete="email" required>
-      </div>
-      <div class="field">
-        <label for="s-password">Password</label>
-        <input type="password" id="s-password" name="password" autocomplete="current-password" required>
-      </div>
-      <p class="form-error" id="s-status" role="alert"></p>
-      <button class="btn ghost" type="submit">Sign in</button>
-    </form>
   </div>
 
   <div id="member-area" hidden>
@@ -195,5 +201,23 @@
 <script src="assets/site.js"></script>
 <script src="assets/vendor/supabase/2.120.0/supabase.js"></script>
 <script src="assets/member.js"></script>
+
+<script>
+(function () {
+  var tS = document.getElementById("auth-tab-signin"), tJ = document.getElementById("auth-tab-join");
+  var fS = document.getElementById("signin-form"), fJ = document.getElementById("join-form");
+  var note = document.getElementById("auth-toggle-note");
+  if (!tS || !tJ || !fS || !fJ) { return; }
+  function show(join) {
+    fJ.hidden = !join; fS.hidden = join;
+    tJ.className = join ? "btn" : "btn ghost";
+    tS.className = join ? "btn ghost" : "btn";
+    if (note) { note.innerHTML = join ? "Create your account to open your wallet. Already a member? Switch to <strong>Sign in</strong>." : "Welcome back \u2014 sign in to open your wallet. New here? Switch to <strong>Join \u2014 sign up</strong>."; }
+  }
+  tS.addEventListener("click", function () { show(false); });
+  tJ.addEventListener("click", function () { show(true); });
+  show(false);
+})();
+</script>
 </body>
 </html>
