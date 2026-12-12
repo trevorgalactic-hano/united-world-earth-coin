@@ -780,6 +780,27 @@
     askEl.setAttribute("aria-hidden", "true");
     askEl.style.cssText = "position:fixed;left:0;right:0;top:44%;z-index:9999;text-align:center;font:600 clamp(20px,4.5vw,34px)/1.2 Georgia,'Times New Roman',serif;letter-spacing:.55em;text-indent:.55em;color:#fff;opacity:0;pointer-events:none;text-shadow:0 0 22px rgba(255,255,255,.45)";
     document.body.appendChild(askEl);
+    /* The feature card (Trevor, Dec 12, 2026): once the starfield has come
+       INTO FOCUS, the opening shows the Search Engine feature — a card over
+       the sky that hands the visitor straight to Magic. */
+    var featEl = document.createElement("div");
+    featEl.id = "intro-feature";
+    featEl.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9998;width:min(520px,92vw);background:rgba(10,10,12,.88);border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:22px 22px 18px;text-align:center;color:#fff;opacity:0;pointer-events:none;font-family:Georgia,'Times New Roman',serif;box-shadow:0 18px 50px rgba(0,0,0,.6)";
+    featEl.innerHTML = '<div style="font-size:11px;letter-spacing:.35em;text-indent:.35em;opacity:.8">UNITED WORLD EARTH SEARCH</div>'
+      + '<div style="font-size:clamp(21px,4.5vw,28px);font-weight:700;margin:10px 0 6px">The Super Intelligence Search Engine</div>'
+      + '<div style="font-size:14px;line-height:1.55;opacity:.92">Ask anything. Magic searches the house desk and the clean web — and responds, professionally, with the sources shown.</div>'
+      + '<button type="button" id="intro-feature-go" style="margin-top:14px;background:#fff;color:#000;border:0;border-radius:999px;padding:11px 22px;font:600 14px Georgia,serif;cursor:pointer">\uD83E\uDE84 Ask Magic \u2014 try the Search Engine</button>'
+      + '<div style="font-size:11px;opacity:.65;margin-top:12px">A professional search &amp; response engine \u00B7 Totally New Technologies</div>'
+      + '<button type="button" id="intro-feature-x" aria-label="Dismiss" style="position:absolute;top:6px;right:12px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;opacity:.75">\u00D7</button>';
+    document.body.appendChild(featEl);
+    var featGone = false;
+    function featDismiss() { featGone = true; if (featEl) { featEl.remove(); featEl = null; } }
+    featEl.querySelector("#intro-feature-x").addEventListener("click", featDismiss);
+    featEl.querySelector("#intro-feature-go").addEventListener("click", function () {
+      featDismiss();
+      var mb = document.getElementById("mg-btn");
+      if (mb) { mb.click(); } else { window.location.href = "search.html"; }
+    });
     var ctx = cv.getContext("2d");
     var W = 0, H = 0, CX = 0, CY = 0, MAXD = 0, running = true, raf = 0;
     var DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -812,6 +833,19 @@
          first instant, fully open by t=1.8s — so the page opens from its
          middle into the starfield at any frame rate. */
       var t = (Date.now() - t0) / 1000, j, s, u, d, x, y, frac, r, tw, al;
+
+      /* Focus pull: the field starts out of focus over black and sharpens
+         as it blooms — blur 14px to none, a breath of scale settling. */
+      var foc = t < 0.4 ? 0 : t < 2.8 ? (t - 0.4) / 2.4 : 1;
+      foc = foc * foc * (3 - 2 * foc);
+      cv.style.filter = foc >= 1 ? "none" : "blur(" + (14 * (1 - foc)).toFixed(1) + "px)";
+      cv.style.transform = foc >= 1 ? "none" : "scale(" + (1.06 - 0.06 * foc).toFixed(3) + ")";
+      if (featEl && !featGone) {
+        var fo = t < 3.3 ? 0 : t < 4.1 ? (t - 3.3) / 0.8 : t < 9.2 ? 1 : t < 10.2 ? 1 - (t - 9.2) : 0;
+        featEl.style.opacity = String(fo);
+        featEl.style.pointerEvents = fo > 0.5 ? "auto" : "none";
+        if (t >= 10.2) { featDismiss(); }
+      }
       if (askEl) {
         var ao = t < 0.9 ? 0 : t < 1.7 ? (t - 0.9) / 0.8 : t < 2.6 ? 1 : t < 3.4 ? 1 - (t - 2.6) / 0.8 : 0;
         askEl.style.opacity = String(ao);
