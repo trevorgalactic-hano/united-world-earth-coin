@@ -273,6 +273,10 @@ form.join-form{max-width:560px}
 
 /* ---------- member chip (site header) ---------- */
 .member-row{border-top:1px solid var(--panel-line);padding:7px 0}
+.header-clock{font-size:13px;letter-spacing:.14em;color:var(--muted);margin-left:auto;padding-right:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.menu-member{border-top:1px solid var(--panel-line);margin-top:10px;padding:14px 4px 6px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--muted)}
+.menu-member .chip-coins{color:var(--gold-deep);font-weight:700;letter-spacing:.04em}
+.menu-member a{color:var(--ink-soft);text-decoration:none}
 .member-chip{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;min-height:28px}
 .member-chip .chip-coins{color:var(--gold-deep);font-weight:700;letter-spacing:.04em}
 .member-chip a{color:var(--ink-soft);text-decoration:none}
