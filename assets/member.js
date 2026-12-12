@@ -759,6 +759,80 @@
     var p = $("ask-panel"), i = $("intro");
     if (p) { p.hidden = true; p.classList.remove("overlay"); }
     if (i) { i.classList.remove("backdrop"); i.hidden = true; }
+    if (introStarStop) { introStarStop(); introStarStop = null; }
+  }
+
+  /* The entrance starfield (Trevor, Dec 12, 2026 — the retry): one point of
+     light at the middle of the screen blooms outward into a starfield; the
+     stars keep streaming from the center, and the field stays as the
+     webpage's own sky behind the door. */
+  var introStarStop = null;
+  function startIntroStars() {
+    var cv = document.getElementById("intro-stars");
+    if (!cv || !cv.getContext) { return null; }
+    var ctx = cv.getContext("2d");
+    var W = 0, H = 0, CX = 0, CY = 0, MAXD = 0, running = true, raf = 0;
+    var DPR = Math.min(window.devicePixelRatio || 1, 2);
+    function size() {
+      W = window.innerWidth; H = window.innerHeight; CX = W / 2; CY = H / 2;
+      MAXD = Math.sqrt(CX * CX + CY * CY);
+      cv.width = W * DPR; cv.height = H * DPR;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+    size();
+    var onR = function () { size(); };
+    window.addEventListener("resize", onR);
+    var N = W < 640 ? 130 : 230, stars = [], i;
+    function spawn(s) {
+      s.a = Math.random() * Math.PI * 2;
+      s.d = Math.random() * 6;
+      s.tw = Math.random() * Math.PI * 2;
+      s.p = 0.55 + Math.random() * 0.95;
+      s.o = Math.random();
+      s.tws = 0.6 + Math.random() * 1.8;
+      return s;
+    }
+    for (i = 0; i < N; i++) { stars.push(spawn({})); }
+    var t0 = Date.now();
+    function frame() {
+      if (!running) { return; }
+      /* Every star's place is a pure function of the elapsed time: angle and
+         pace are its own, distance runs an exponential cycle outward from the
+         middle, and the whole field is scaled by the bloom — shut at the
+         first instant, fully open by t=1.8s — so the page opens from its
+         middle into the starfield at any frame rate. */
+      var t = (Date.now() - t0) / 1000, j, s, u, d, x, y, frac, r, tw, al;
+      var bloom = Math.pow(Math.min(t / 1.8, 1), 0.7);
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+      var gr = Math.min(t / 1.5, 1) * MAXD * 0.42;
+      var ga = 0.38 * (1 - Math.min(t / 2.6, 1)) + 0.06;
+      if (gr > 1) {
+        var g = ctx.createRadialGradient(CX, CY, 0, CX, CY, gr);
+        g.addColorStop(0, "rgba(255,255,255," + ga.toFixed(3) + ")");
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      }
+      for (j = 0; j < stars.length; j++) {
+        s = stars[j];
+        u = (t * s.p * 0.14 + s.o) % 1;
+        d = MAXD * bloom * (Math.pow(8, u) - 1) / 7;
+        x = CX + Math.cos(s.a) * d; y = CY + Math.sin(s.a) * d;
+        frac = d / MAXD;
+        r = 0.4 + frac * 1.6;
+        tw = 0.72 + 0.28 * Math.sin(s.tw + t * s.tws * 2);
+        al = Math.min(frac * 2.2, 1) * tw;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255," + al.toFixed(3) + ")";
+        ctx.fill();
+      }
+      raf = window.requestAnimationFrame(frame);
+    }
+    raf = window.requestAnimationFrame(frame);
+    return function () {
+      running = false;
+      if (raf) { window.cancelAnimationFrame(raf); }
+      window.removeEventListener("resize", onR);
+    };
   }
   function initIntro() {
     var intro = $("intro");
@@ -821,6 +895,7 @@
     function routeAfterIntro() { return false; }
     if (reduced) { doorOpen = true; intro.hidden = true; renderSession(); showAsk(); return; }
     intro.hidden = false;
+    introStarStop = startIntroStars();
     var finished = false;
     function finish() {
       if (finished) { return; }
@@ -833,7 +908,7 @@
         intro.classList.add("backdrop");
         showAsk();
       } else {
-        setTimeout(function () { intro.hidden = true; }, 650);
+        setTimeout(function () { intro.hidden = true; if (introStarStop) { introStarStop(); introStarStop = null; } }, 650);
       }
     }
     /* Trevor, Dec 11, 2026: the entrance plays through — no skip button,
