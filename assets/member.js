@@ -336,7 +336,8 @@
       "#uwe-mintbar .mb-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px}" +
       "body.uwe-light #uwe-mintbar .mb-dot{background:#000}" +
       "#uwe-mintbar .mb-item{white-space:nowrap}#uwe-mintbar .mb-item b{font-weight:800}" +
-      "body.uwe-mintpad{padding-top:34px}";
+      "body.uwe-mintpad{padding-top:34px}" +
+      "@media (max-width:640px){#uwe-mintbar{flex-wrap:nowrap;gap:6px;padding:4px 6px;font-size:9px;letter-spacing:.01em}#uwe-mintbar .mb-dot{width:6px;height:6px;margin-right:4px}body.uwe-mintpad{padding-top:24px}}";
     document.head.appendChild(style);
     mintBar = document.createElement("div");
     mintBar.id = "uwe-mintbar";
