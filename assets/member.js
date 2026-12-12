@@ -770,6 +770,16 @@
   function startIntroStars() {
     var cv = document.getElementById("intro-stars");
     if (!cv || !cv.getContext) { return null; }
+    /* The entrance speaks once (Trevor, Dec 12, 2026): as the stars bloom,
+       the words ASK MAGIC rise in the middle of the sky — an invitation to
+       the American Super Intelligence Assistant — then clear away so the
+       door stands clean. Pure function of the same elapsed clock. */
+    var askEl = document.createElement("div");
+    askEl.id = "intro-ask";
+    askEl.textContent = "ASK MAGIC";
+    askEl.setAttribute("aria-hidden", "true");
+    askEl.style.cssText = "position:fixed;left:0;right:0;top:44%;z-index:9999;text-align:center;font:600 clamp(20px,4.5vw,34px)/1.2 Georgia,'Times New Roman',serif;letter-spacing:.55em;text-indent:.55em;color:#fff;opacity:0;pointer-events:none;text-shadow:0 0 22px rgba(255,255,255,.45)";
+    document.body.appendChild(askEl);
     var ctx = cv.getContext("2d");
     var W = 0, H = 0, CX = 0, CY = 0, MAXD = 0, running = true, raf = 0;
     var DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -802,6 +812,11 @@
          first instant, fully open by t=1.8s — so the page opens from its
          middle into the starfield at any frame rate. */
       var t = (Date.now() - t0) / 1000, j, s, u, d, x, y, frac, r, tw, al;
+      if (askEl) {
+        var ao = t < 0.9 ? 0 : t < 1.7 ? (t - 0.9) / 0.8 : t < 2.6 ? 1 : t < 3.4 ? 1 - (t - 2.6) / 0.8 : 0;
+        askEl.style.opacity = String(ao);
+        if (t >= 3.4) { askEl.remove(); askEl = null; }
+      }
       var bloom = Math.pow(Math.min(t / 1.8, 1), 0.7);
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
       var gr = Math.min(t / 1.5, 1) * MAXD * 0.42;
