@@ -4,11 +4,35 @@
   "use strict";
   var toggle = document.querySelector(".nav-toggle");
   var nav = document.querySelector(".main-nav");
-  if (toggle && nav) {
-    toggle.addEventListener("click", function () {
-      var open = nav.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  var header = document.querySelector(".site-header");
+  function flipMenu() {
+    if (!nav) { return; }
+    var open = nav.classList.toggle("open");
+    if (toggle) { toggle.setAttribute("aria-expanded", open ? "true" : "false"); }
+  }
+  if (header && nav) {
+    /* Trevor's rule (Dec 11, 2026): clicking the top of the website — the
+       whole header — opens the drop menu. Menu links still navigate. */
+    header.addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (t.closest && t.closest(".main-nav a")) { return; }
+      if (t.closest && t.closest("#menu-member")) { return; }
+      if (t.closest && t.closest("a.brand")) { ev.preventDefault(); }
+      flipMenu();
     });
+  }
+  /* Trevor, Dec 11, 2026: the time rides at the top of the screen. */
+  var headerIn = document.querySelector(".header-in");
+  if (headerIn && !headerIn.querySelector(".header-clock")) {
+    var clock = document.createElement("span");
+    clock.className = "header-clock";
+    clock.setAttribute("aria-label", "Current time");
+    headerIn.insertBefore(clock, toggle || null);
+    var tick = function () {
+      try { clock.textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) {}
+    };
+    tick();
+    setInterval(tick, 20000);
   }
   var year = document.getElementById("footer-year");
   if (year) {
