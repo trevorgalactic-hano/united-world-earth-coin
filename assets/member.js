@@ -1,7 +1,7 @@
 /* United World Earth — membership, wallet and the United World Earth Coin.
    One shared file for every page: the header member chip, the homepage logo
    entrance + join ask, the Join page's join / sign-in / member area, the
-   mining desk, wallet-to-wallet sends with the photographic seal, and the
+   mining desk, wallet-to-wallet sends with the typed seal, and the
    public issuance counter on the Currency page.
 
    Privacy, in plain terms:
@@ -10,8 +10,9 @@
    - Presence (the mining) is measured on this device, only while a member is
      signed in and the tab is visible. Nothing about presence is tracked for
      signed-out visitors.
-   - The photographic seal: a send is sealed with a live photo taken on the
-     member's own device. The photo NEVER leaves the device — only its
+   - The typed seal: a send is sealed by the sender typing SEND at the point
+     of transaction (the camera seal was removed by the founder's order,
+     Dec 12, 2026). Historical entries sealed by photo keep their mark.
      SHA-256 fingerprint is written into the ledger.
    - The member roll (uwe_members) is insert-only from this site: the site can
      add a member, it can never read the list back. */
@@ -281,7 +282,7 @@
               "Received from " + esc(r.counterparty || "a member");
             var seal = r.kind === "mined" ? "" :
               r.seal_kind === "photo" ? ' · <span title="Sealed with the sender\'s on-device photo hash">photographic seal</span>' :
-              r.seal_kind === "device" ? ' · <span title="No camera was available; the sender confirmed by typing">seal: device confirmation (no camera)</span>' : "";
+              r.seal_kind === "device" ? ' · <span title="The sender confirmed by typing SEND">seal: device confirmation</span>' : "";
             var when = new Date(r.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
             return "<li><span>" + what + seal + '<br><span class="small">' + esc(when) + '</span></span>' +
               '<span class="' + cls + '">' + sign + fmtNum(r.amount) + " · bal " + fmtNum(r.balance_after) + "</span></li>";
@@ -965,30 +966,21 @@
     setTimeout(finish, 3400);
   }
 
-  /* ---------- wallet-to-wallet sends + the photographic seal ---------- */
+  /* ---------- wallet-to-wallet sends + the typed seal ----------
+   Trevor, Dec 12, 2026: the camera seal video is removed — the seal is a
+   typed confirmation only. No camera opens, no photo is taken. */
   var pendingSend = null;   /* {to, amount, transferId} */
-  var sealStream = null;
-  function stopSealCamera() {
-    if (sealStream) {
-      sealStream.getTracks().forEach(function (t) { t.stop(); });
-      sealStream = null;
-    }
-    var v = $("seal-video"); if (v) { v.srcObject = null; }
-  }
   function wireSend() {
     var form = $("send-form"); if (!form) { return; }
     var toEl = $("send-email"), amtEl = $("send-amount"), status = $("send-status");
     var review = $("send-review"), reviewText = $("review-text");
-    var sealStatus = $("seal-status"), video = $("seal-video");
-    var captureBtn = $("seal-capture"), typeWrap = $("seal-type-wrap"),
+    var sealStatus = $("seal-status");
+    var typeWrap = $("seal-type-wrap"),
         typeInput = $("seal-type-input"), typeBtn = $("seal-type-confirm");
 
     function resetReview() {
       pendingSend = null;
-      stopSealCamera();
       if (review) { review.hidden = true; }
-      if (video) { video.hidden = true; }
-      if (captureBtn) { captureBtn.hidden = true; }
       if (typeWrap) { typeWrap.hidden = true; }
       if (sealStatus) { sealStatus.textContent = ""; }
     }
@@ -1019,75 +1011,16 @@
     if (sealStart) {
       sealStart.addEventListener("click", function () {
         if (!pendingSend) { return; }
-        sealStatus.textContent = "Opening your camera…";
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showTypedFallback("This device or browser has no camera available.");
-          return;
-        }
-        navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false })
-          .then(function (stream) {
-            sealStream = stream;
-            video.srcObject = stream;
-            video.hidden = false;
-            captureBtn.hidden = false;
-            if (typeWrap) { typeWrap.hidden = true; }
-            sealStatus.textContent = "Your camera is live on this device only. The photo is never uploaded — only its SHA-256 fingerprint seals the send.";
-          })
-          .catch(function () { showTypedFallback("Camera permission was not given, or no camera was found."); });
-      });
-    }
-    function showTypedFallback(why) {
-      stopSealCamera();
-      if (video) { video.hidden = true; }
-      if (captureBtn) { captureBtn.hidden = true; }
-      if (typeWrap) { typeWrap.hidden = false; }
-      sealStatus.textContent = why + " You can still send: type SEND below to confirm. The ledger entry will be marked honestly — seal: device confirmation (no camera). No photo will be pretended.";
-    }
-    if (captureBtn) {
-      captureBtn.addEventListener("click", function () {
-        if (!pendingSend || !sealStream) { return; }
-        captureBtn.disabled = true;
-        sealStatus.textContent = "Checking presence and sealing…";
-        var doCapture = function () {
-          var canvas = document.createElement("canvas");
-          canvas.width = video.videoWidth || 640;
-          canvas.height = video.videoHeight || 480;
-          canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(function (blob) {
-            if (!blob) { showTypedFallback("The photo could not be captured."); captureBtn.disabled = false; return; }
-            blob.arrayBuffer().then(function (buf) {
-              return sha256Buf(buf);
-            }).then(function (hash) {
-              stopSealCamera();
-              sealStatus.textContent = "Photographic seal captured on this device. The photo itself never left it — only its fingerprint goes into the ledger.";
-              executeSend({ hash: hash, kind: "photo" });
-              captureBtn.disabled = false;
-            });
-          }, "image/jpeg", 0.85);
-        };
-        if ("FaceDetector" in window) {
-          try {
-            new window.FaceDetector().detect(video).then(function (faces) {
-              if (!faces.length) {
-                sealStatus.textContent = "The photographic AI check could not find a face in frame. Center your face and try the seal again — or cancel and use the typed confirmation.";
-                captureBtn.disabled = false;
-                return;
-              }
-              sealStatus.textContent = "Photographic AI check: a face is present in frame. Sealing…";
-              doCapture();
-            }).catch(function () { doCapture(); });
-          } catch (e) { doCapture(); }
-        } else {
-          sealStatus.textContent = "This browser does not support the on-device face check, so no face check ran — the photo hash still seals the send.";
-          doCapture();
-        }
+        if (typeWrap) { typeWrap.hidden = false; }
+        sealStatus.textContent = "The seal is a typed confirmation: type SEND below to seal this send. The ledger entry will be marked honestly — seal: device confirmation. No camera opens and no photo is taken.";
+        if (typeInput) { typeInput.focus(); }
       });
     }
     if (typeBtn) {
       typeBtn.addEventListener("click", function () {
         if (!pendingSend) { return; }
         if (String(typeInput.value || "").trim().toUpperCase() !== "SEND") {
-          sealStatus.textContent = "Please type SEND exactly, to confirm this send without a camera.";
+          sealStatus.textContent = "Please type SEND exactly, to confirm this send.";
           typeInput.focus();
           return;
         }
