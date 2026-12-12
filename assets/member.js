@@ -278,6 +278,54 @@
         "Your account is real and you are signed in. The coin ledger itself connects when the member-database step (one SQL run, staged for the site owner) is done — until then presence is shown on this device but no coins are credited, and this desk will never pretend otherwise." : "";
     }
   }
+
+  /* ---------- the live mint bar (Trevor's order, Dec 11, 2026) ----------
+     A slim strip fixed to the top of the screen on every page of the
+     domain: while a member is signed in and present, it shows the mint
+     running live — the presence timer, the countdown to the next block,
+     and the coins acquired. Hidden when signed out; mining itself still
+     only counts while the tab is visible, exactly as the desk states. */
+  var mintBar = null, mintEls = null;
+  function ensureMintBar() {
+    if (mintBar) { return mintBar; }
+    if (!document.body) { return null; }
+    var style = document.createElement("style");
+    style.textContent =
+      "#uwe-mintbar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;" +
+      "padding:6px 12px;background:#000;color:#fff;border-bottom:1px solid #fff;font:600 12px/1.5 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}" +
+      "body.uwe-light #uwe-mintbar{background:#fff;color:#000;border-bottom:1px solid #000}" +
+      "#uwe-mintbar .mb-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px}" +
+      "body.uwe-light #uwe-mintbar .mb-dot{background:#000}" +
+      "#uwe-mintbar .mb-item{white-space:nowrap}#uwe-mintbar .mb-item b{font-weight:800}" +
+      "body.uwe-mintpad{padding-top:34px}";
+    document.head.appendChild(style);
+    mintBar = document.createElement("div");
+    mintBar.id = "uwe-mintbar";
+    mintBar.hidden = true;
+    mintBar.innerHTML = "<span class=\"mb-item\"><span class=\"mb-dot\"></span>Live mint</span>" +
+      "<span class=\"mb-item\">Timer <b id=\"mb-time\">0:00</b></span>" +
+      "<span class=\"mb-item\">Next block <b id=\"mb-next\">\u2014</b></span>" +
+      "<span class=\"mb-item\">Coins acquired <b id=\"mb-earned\">0</b></span>" +
+      "<span class=\"mb-item\">Balance <b id=\"mb-balance\">\u2014</b></span>";
+    document.body.appendChild(mintBar);
+    mintEls = { time: $("mb-time"), next: $("mb-next"), earned: $("mb-earned"), balance: $("mb-balance") };
+    return mintBar;
+  }
+  function renderMintBar() {
+    var bar = ensureMintBar();
+    if (!bar) { return; }
+    var on = !!session;
+    bar.hidden = !on;
+    document.body.classList.toggle("uwe-mintpad", on);
+    if (!on || !mintEls) { return; }
+    mintEls.time.textContent = fmtClock(presentMs);
+    var into = presentMs - sealedMs;
+    var remain = Math.max(0, UWE_BLOCK_MS - into);
+    mintEls.next.textContent = walletReady ? fmtClock(remain) : "\u2014";
+    mintEls.earned.textContent = fmtNum(earnedSession);
+    mintEls.balance.textContent = walletReady ? fmtNum(balance) : "\u2014";
+  }
+
   /* School rewards (Trevor's order, Dec 11, 2026): 10 coins for a finished
      Learn workbook, 10 coins for a day's submitted School assignments.
      Server-enforced once per label by uwe_append_reward (uwe-school-coins.sql). */
@@ -357,6 +405,7 @@
       sealBlock();
     }
     if ($("mine-status")) { renderDesk(); }
+    renderMintBar();
   }, 1000);
   document.addEventListener("visibilitychange", function () { lastTick = Date.now(); renderDesk(); });
 
