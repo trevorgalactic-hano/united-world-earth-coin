@@ -172,12 +172,45 @@
         headSeq = res.data[0].seq;
       } else { headHash = GENESIS; headSeq = 0; }
       walletReady = true; walletMissing = false;
-      renderBalances(); renderDesk(); renderLedger();
+      renderBalances(); renderDesk(); renderLedger(); maybeWelcome();
     }).catch(function (err) {
       if (dbMissing(err)) {
         walletMissing = true; walletReady = false;
         renderBalances(); renderDesk(); renderLedger();
       }
+    });
+  }
+
+
+  /* The welcome mint (Trevor's order, Dec 11, 2026): opening a wallet
+     mints 100 United World Earth Coins into it — once per member, ever,
+     enforced server-side by uwe_append_welcome (uwe-welcome-mint.sql).
+     Checked on every wallet load: if this member has no 'welcome' entry
+     yet, the mint is sealed over the current chain head. */
+  var UWE_WELCOME_COINS = 100;
+  var welcomeTried = false, welcoming = false;
+  function maybeWelcome() {
+    if (welcomeTried || welcoming || !session || !walletReady || walletMissing) { return; }
+    welcomeTried = true;
+    var c = client(); if (!c) { return; }
+    c.from("uwe_ledger").select("seq").eq("kind", "welcome").limit(1).then(function (res) {
+      if (res.error || (res.data && res.data.length)) { return; }
+      welcoming = true;
+      var newSeq = headSeq + 1;
+      var newBal = balance + UWE_WELCOME_COINS;
+      sha256Hex(canonical({
+        user_id: session.user.id, seq: newSeq, kind: "welcome", amount: UWE_WELCOME_COINS,
+        balance_after: newBal, transfer_id: "", counterparty: "Wallet opened — welcome mint", seal_hash: "", prev_hash: headHash
+      })).then(function (hash) {
+        return c.rpc("uwe_append_welcome", {
+          p_entry_hash: hash, p_prev_hash: headHash, p_balance_after: newBal
+        }).then(function (res2) {
+          welcoming = false;
+          if (res2.error) { loadWallet(); return; }
+          balance = newBal; headHash = hash; headSeq = newSeq;
+          renderBalances(); renderDesk(); renderLedger(); renderMintBar();
+        });
+      }).catch(function () { welcoming = false; });
     });
   }
 
@@ -239,7 +272,8 @@
           list.innerHTML = latest.map(function (r) {
             var sign = r.kind === "sent" ? "−" : "+";
             var cls = r.kind === "sent" ? "amt" : "amt plus";
-            var what = r.kind === "mined" ? "Mined — presence block" :
+            var what = r.kind === "welcome" ? "Welcome mint — wallet opened" :
+              r.kind === "mined" ? "Mined — presence block" :
               r.kind === "school" ? "School reward — " + esc(r.counterparty || "school work") :
               r.kind === "sent" ? "Sent to " + esc(r.counterparty || "a member") :
               "Received from " + esc(r.counterparty || "a member");
