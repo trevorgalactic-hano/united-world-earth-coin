@@ -1,21 +1,15 @@
-/* United World Earth — membership, wallet and the United World Earth Coin.
-   One shared file for every page: the header member chip, the homepage logo
-   entrance + join ask, the Join page's join / sign-in / member area, the
-   mining desk, wallet-to-wallet sends with the typed seal, and the
-   public issuance counter on the Currency page.
+/* United World Earth — membership.
+   One shared file for the member surfaces: the header member status, the
+   homepage entrance and join invitation where a page carries one, the
+   Join page's join / sign-in / member area, and removal requests.
 
    Privacy, in plain terms:
    - Passwords are handled ONLY by Supabase Auth. This file passes them to the
      sign-in service and never stores, logs or sends them anywhere else.
-   - Presence (the mining) is measured on this device, only while a member is
-     signed in and the tab is visible. Nothing about presence is tracked for
-     signed-out visitors.
-   - The typed seal: a send is sealed by the sender typing SEND at the point
-     of transaction (the camera seal was removed by the founder's order,
-     Dec 12, 2026). Historical entries sealed by photo keep their mark.
-     SHA-256 fingerprint is written into the ledger.
    - The member roll (uwe_members) is insert-only from this site: the site can
-     add a member, it can never read the list back. */
+     add a member, it can never read the list back.
+   - Membership only: this file contains no payment, reward, balance, or
+     asset-transfer machinery. */
 (function () {
   "use strict";
 
@@ -23,72 +17,18 @@
   var SB_KEY = "sb_publishable_eql-gimqJiKlIG7jFeb5ew_uw_QuQa1"; /* publishable key — the same one the fleet's pages carry */
   var CONSENT_VERSION = "uwe-1.0";
 
-  /* === THE COIN ===
-     UWE_COINS_PER_HOUR is the one rate constant (Trevor's standing law:
-     100 coins per hour of presence). Block math derives from it:
-     1 block = 6 minutes of presence = 10 coins; 10 blocks = 1 hour = 100. */
-  var UWE_COINS_PER_HOUR = 100;
-  var UWE_BLOCK_MINUTES = 6;
-  var UWE_COINS_PER_BLOCK = UWE_COINS_PER_HOUR * UWE_BLOCK_MINUTES / 60; /* 10 */
-  var UWE_BLOCK_MS = UWE_BLOCK_MINUTES * 60 * 1000;
-  var GENESIS = "UWE-GENESIS";
-  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
   function $(id) { return document.getElementById(id); }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
-  function fmtNum(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
   function normEmail(v) { return String(v || "").trim().toLowerCase(); }
   function sGet(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function sSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
-  function fmtClock(ms) {
-    var s = Math.floor(ms / 1000);
-    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
-    function p(n) { return (n < 10 ? "0" : "") + n; }
-    return (h > 0 ? h + ":" + p(m) : m) + ":" + p(ss) + (h > 0 ? "" : "");
-  }
-
-  /* ---------- SHA-256 + the hash chain ---------- */
-  function sha256Hex(text) {
-    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) {
-      return Array.prototype.map.call(new Uint8Array(buf), function (b) {
-        return ("0" + b.toString(16)).slice(-2);
-      }).join("");
-    });
-  }
-  function sha256Buf(buf) {
-    return crypto.subtle.digest("SHA-256", buf).then(function (out) {
-      return Array.prototype.map.call(new Uint8Array(out), function (b) {
-        return ("0" + b.toString(16)).slice(-2);
-      }).join("");
-    });
-  }
-  /* The canonical string every entry hash is computed over. Must match the
-     SQL in uwe-members.sql character for character. */
-  function canonical(e) {
-    return ["UWE1", e.user_id, e.seq, e.kind, e.amount, e.balance_after,
-      e.transfer_id || "", e.counterparty || "", e.seal_hash || "", e.prev_hash].join("|");
-  }
-
   /* ---------- state ---------- */
   var sb = null;
   var session = null;
-  var walletReady = false;       /* wallet + ledger answered */
-  var walletMissing = false;     /* the member-database SQL has not run yet */
-  var balance = 0;
-  var headHash = GENESIS;
-  var headSeq = 0;
-  var sealing = false;
-  var presentMs = parseInt(sGet("uwePresentMs") || "0", 10) || 0;
-  var sealedMs = parseInt(sGet("uweSealedMs") || "0", 10) || 0;
-  var blocksSession = parseInt(sGet("uweBlocksSession") || "0", 10) || 0;
-  var earnedSession = parseInt(sGet("uweEarnedSession") || "0", 10) || 0;
-  var lastTick = null;
-  var doorOpen = false; /* the live mint bar waits at the door (Trevor, Dec 12, 2026):
-     it shows only after this visit's entrance / log-in moment, never before it. */
 
   function client() {
     if (sb) { return sb; }
@@ -100,17 +40,8 @@
     } catch (e) { sb = null; }
     return sb;
   }
-  function dbMissing(err) {
-    if (!err) { return false; }
-    var m = String(err.message || "") + " " + String(err.code || "");
-    return /uwe_|PGRST202|PGRST205|does not exist|schema cache/i.test(m);
-  }
-
   /* ---------- header member chip (every page) ---------- */
   function renderChip() {
-    /* Trevor, Dec 11, 2026: the coin counter is hidden from the page and
-       the log out lives in the drop menu. The page bar retires; the menu
-       carries coins, identity, wallet and sign-out. */
     var chip = $("member-chip");
     if (chip) { chip.innerHTML = ""; chip.style.display = "none"; }
     var nav = document.querySelector(".main-nav");
@@ -123,27 +54,15 @@
       nav.appendChild(box);
     }
     if (session && session.user) {
-      var bal = walletMissing ? "" :
-        '<span class="chip-coins">' + fmtNum(balance) + " United World Earth Coins</span>";
-      box.innerHTML = bal +
-        "<span>Signed in as " + esc(session.user.email) + "</span>" +
-        '<a href="join.html">My wallet</a>' +
+      box.innerHTML = "<span>Signed in as " + esc(session.user.email) + "</span>" +
+        '<a href="https://unitedworldearth.com/join.html">Membership</a>' +
         '<button type="button" class="chip-btn" id="menu-signout">Sign out</button>';
       var b = $("menu-signout");
       if (b) { b.addEventListener("click", signOut); }
     } else {
-      box.innerHTML = '<span>Members earn United World Earth Coins by presence.</span>' +
-        '<a href="join.html">Join</a><a href="join.html">Sign in</a>';
+      box.innerHTML = '<span>United World Earth membership is free.</span>' +
+        '<a href="https://unitedworldearth.com/join.html">Join</a><a href="https://unitedworldearth.com/join.html">Sign in</a>';
     }
-  }
-
-  /* ---------- balance displays (any page) ---------- */
-  function renderBalances() {
-    var els = document.querySelectorAll(".js-balance");
-    for (var i = 0; i < els.length; i++) {
-      els[i].textContent = walletMissing ? "—" : fmtNum(balance);
-    }
-    renderChip();
   }
 
   /* ---------- the member roll (insert-only) ---------- */
@@ -158,297 +77,6 @@
     }).then(function () { /* duplicates are quietly skipped by the database */ },
             function () { /* the roll may not be connected yet; the account is real regardless */ });
   }
-
-  /* ---------- wallet + ledger ---------- */
-  function loadWallet() {
-    var c = client();
-    if (!c || !session) { return Promise.resolve(); }
-    return c.rpc("uwe_ensure_wallet").then(function (res) {
-      if (res.error) { throw res.error; }
-      balance = Number(res.data) || 0;
-      return c.from("uwe_ledger")
-        .select("seq,kind,amount,balance_after,transfer_id,counterparty,seal_hash,seal_kind,prev_hash,entry_hash,created_at")
-        .order("seq", { ascending: false }).limit(1);
-    }).then(function (res) {
-      if (res && !res.error && res.data && res.data.length) {
-        headHash = res.data[0].entry_hash;
-        headSeq = res.data[0].seq;
-      } else { headHash = GENESIS; headSeq = 0; }
-      walletReady = true; walletMissing = false;
-      renderBalances(); renderDesk(); renderLedger(); maybeWelcome();
-    }).catch(function (err) {
-      if (dbMissing(err)) {
-        walletMissing = true; walletReady = false;
-        renderBalances(); renderDesk(); renderLedger();
-      }
-    });
-  }
-
-
-  /* The welcome mint (Trevor's order, Dec 11, 2026): opening a wallet
-     mints 100 United World Earth Coins into it — once per member, ever,
-     enforced server-side by uwe_append_welcome (uwe-welcome-mint.sql).
-     Checked on every wallet load: if this member has no 'welcome' entry
-     yet, the mint is sealed over the current chain head. */
-  var UWE_WELCOME_COINS = 100;
-  var welcomeTried = false, welcoming = false;
-  function maybeWelcome() {
-    if (welcomeTried || welcoming || !session || !walletReady || walletMissing) { return; }
-    welcomeTried = true;
-    var c = client(); if (!c) { return; }
-    c.from("uwe_ledger").select("seq").eq("kind", "welcome").limit(1).then(function (res) {
-      if (res.error || (res.data && res.data.length)) { return; }
-      welcoming = true;
-      var newSeq = headSeq + 1;
-      var newBal = balance + UWE_WELCOME_COINS;
-      sha256Hex(canonical({
-        user_id: session.user.id, seq: newSeq, kind: "welcome", amount: UWE_WELCOME_COINS,
-        balance_after: newBal, transfer_id: "", counterparty: "Wallet opened — welcome mint", seal_hash: "", prev_hash: headHash
-      })).then(function (hash) {
-        return c.rpc("uwe_append_welcome", {
-          p_entry_hash: hash, p_prev_hash: headHash, p_balance_after: newBal
-        }).then(function (res2) {
-          welcoming = false;
-          if (res2.error) { loadWallet(); return; }
-          balance = newBal; headHash = hash; headSeq = newSeq;
-          renderBalances(); renderDesk(); renderLedger(); renderMintBar();
-        });
-      }).catch(function () { welcoming = false; });
-    });
-  }
-
-  function renderLedger() {
-    var list = $("ledger-list");
-    var chainEl = $("chain-status");
-    if (!list && !chainEl) { return; }
-    var c = client();
-    if (!c || !session) { return; }
-    if (walletMissing) {
-      if (list) { list.innerHTML = '<li><span>The ledger opens when the member database is connected.</span></li>'; }
-      if (chainEl) { chainEl.textContent = ""; chainEl.className = ""; }
-      return;
-    }
-    c.from("uwe_ledger")
-      .select("seq,kind,amount,balance_after,transfer_id,counterparty,seal_hash,seal_kind,prev_hash,entry_hash,created_at")
-      .order("seq", { ascending: true }).limit(500)
-      .then(function (res) {
-        if (res.error || !res.data) { return; }
-        var rows = res.data;
-        /* verify the whole chain on this device */
-        var prev = GENESIS, runBal = 0, ok = true, i, e;
-        var checks = rows.map(function (row) {
-          return sha256Hex(canonical({
-            user_id: session.user.id, seq: row.seq, kind: row.kind, amount: row.amount,
-            balance_after: row.balance_after, transfer_id: row.transfer_id,
-            counterparty: row.counterparty, seal_hash: row.seal_hash, prev_hash: row.prev_hash
-          })).then(function (h) { return h === row.entry_hash; });
-        });
-        for (i = 0; i < rows.length; i++) {
-          e = rows[i];
-          if (e.prev_hash !== prev) { ok = false; break; }
-          runBal += (e.kind === "sent" ? -e.amount : e.amount);
-          if (e.balance_after !== runBal) { ok = false; break; }
-          prev = e.entry_hash;
-        }
-        Promise.all(checks).then(function (results) {
-          var hashesOk = results.every(function (x) { return x; });
-          if (chainEl) {
-            if (!rows.length) {
-              chainEl.textContent = "No entries yet — your first sealed block opens the chain.";
-              chainEl.className = "chain-ok";
-            } else if (ok && hashesOk) {
-              chainEl.textContent = "Chain verified — " + rows.length + (rows.length === 1 ? " entry" : " entries") +
-                ", every hash links to the one before it.";
-              chainEl.className = "chain-ok";
-            } else {
-              chainEl.textContent = "Chain check failed — this record does not verify. Nothing was changed; the desk has been told the truth about it here.";
-              chainEl.className = "chain-bad";
-            }
-          }
-        });
-        if (list) {
-          if (!rows.length) {
-            list.innerHTML = '<li><span>No movements yet.</span><span>Balance 0</span></li>';
-            return;
-          }
-          var latest = rows.slice(-10).reverse();
-          list.innerHTML = latest.map(function (r) {
-            var sign = r.kind === "sent" ? "−" : "+";
-            var cls = r.kind === "sent" ? "amt" : "amt plus";
-            var what = r.kind === "welcome" ? "Welcome mint — wallet opened" :
-              r.kind === "mined" ? "Mined — presence block" :
-              r.kind === "school" ? "School reward — " + esc(r.counterparty || "school work") :
-              r.kind === "sent" ? "Sent to " + esc(r.counterparty || "a member") :
-              "Received from " + esc(r.counterparty || "a member");
-            var seal = r.kind === "mined" ? "" :
-              r.seal_kind === "photo" ? ' · <span title="Sealed with the sender\'s on-device photo hash">photographic seal</span>' :
-              r.seal_kind === "device" ? ' · <span title="The sender confirmed by typing SEND">seal: device confirmation</span>' : "";
-            var when = new Date(r.created_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-            return "<li><span>" + what + seal + '<br><span class="small">' + esc(when) + '</span></span>' +
-              '<span class="' + cls + '">' + sign + fmtNum(r.amount) + " · bal " + fmtNum(r.balance_after) + "</span></li>";
-          }).join("");
-        }
-      });
-  }
-
-  /* ---------- presence mining (the mining desk) ---------- */
-  function miningStatus() {
-    if (!session) { return "Signed out — mining is off"; }
-    if (walletMissing) { return "Ledger not connected yet — see the note below"; }
-    if (!walletReady) { return "Connecting to your wallet…"; }
-    return document.visibilityState === "visible" ? "Mining — your presence is forming blocks" : "Paused — this tab is hidden";
-  }
-  function renderDesk() {
-    var st = $("mine-status"); if (st) { st.textContent = miningStatus(); }
-    var tm = $("mine-time"); if (tm) { tm.textContent = fmtClock(presentMs); }
-    var bl = $("mine-blocks"); if (bl) { bl.textContent = String(blocksSession); }
-    var er = $("mine-earned"); if (er) { er.textContent = fmtNum(earnedSession); }
-    var into = presentMs - sealedMs;
-    var remain = Math.max(0, UWE_BLOCK_MS - into);
-    var nx = $("mine-next");
-    if (nx) { nx.textContent = session && walletReady ? fmtClock(remain) + " of presence to the next block" : "—"; }
-    var pf = $("mine-progress");
-    if (pf) { pf.style.width = Math.min(100, (into / UWE_BLOCK_MS) * 100) + "%"; }
-    var note = $("wallet-note");
-    if (note) {
-      note.textContent = walletMissing ?
-        "Your account is real and you are signed in. The coin ledger itself connects when the member-database step (one SQL run, staged for the site owner) is done — until then presence is shown on this device but no coins are credited, and this desk will never pretend otherwise." : "";
-    }
-  }
-
-  /* ---------- the live mint bar (Trevor's order, Dec 11, 2026) ----------
-     A slim strip fixed to the top of the screen on every page of the
-     domain: while a member is signed in and present, it shows the mint
-     running live — the presence timer, the countdown to the next block,
-     and the coins acquired. Hidden when signed out; mining itself still
-     only counts while the tab is visible, exactly as the desk states.
-     Dec 12, 2026: the bar also waits at the door — on a page with an
-     entrance it appears only once the entrance has finished or the
-     member has come through it (doorOpen), never before log-in. */
-  var mintBar = null, mintEls = null;
-  function ensureMintBar() {
-    if (mintBar) { return mintBar; }
-    if (!document.body) { return null; }
-    var style = document.createElement("style");
-    style.textContent =
-      "#uwe-mintbar{position:fixed;top:0;left:0;right:0;z-index:60;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;" +
-      "padding:6px 12px;background:#000;color:#fff;border-bottom:1px solid #fff;font:600 12px/1.5 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}" +
-      "body.uwe-light #uwe-mintbar{background:#fff;color:#000;border-bottom:1px solid #000}" +
-      "#uwe-mintbar .mb-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;vertical-align:1px}" +
-      "body.uwe-light #uwe-mintbar .mb-dot{background:#000}" +
-      "#uwe-mintbar .mb-item{white-space:nowrap}#uwe-mintbar .mb-item b{font-weight:800}" +
-      "body.uwe-mintpad{padding-top:34px}" +
-      "@media (max-width:640px){#uwe-mintbar{flex-wrap:nowrap;gap:6px;padding:4px 6px;font-size:9px;letter-spacing:.01em}#uwe-mintbar .mb-dot{width:6px;height:6px;margin-right:4px}body.uwe-mintpad{padding-top:24px}}";
-    document.head.appendChild(style);
-    mintBar = document.createElement("div");
-    mintBar.id = "uwe-mintbar";
-    mintBar.hidden = true;
-    mintBar.innerHTML = "<span class=\"mb-item\"><span class=\"mb-dot\"></span>Live mint</span>" +
-      "<span class=\"mb-item\">Timer <b id=\"mb-time\">0:00</b></span>" +
-      "<span class=\"mb-item\">Next block <b id=\"mb-next\">\u2014</b></span>" +
-      "<span class=\"mb-item\">Coins acquired <b id=\"mb-earned\">0</b></span>" +
-      "<span class=\"mb-item\">Balance <b id=\"mb-balance\">\u2014</b></span>";
-    document.body.appendChild(mintBar);
-    mintEls = { time: $("mb-time"), next: $("mb-next"), earned: $("mb-earned"), balance: $("mb-balance") };
-    return mintBar;
-  }
-  function renderMintBar() {
-    var bar = ensureMintBar();
-    if (!bar) { return; }
-    var on = !!session && doorOpen;
-    bar.hidden = !on;
-    document.body.classList.toggle("uwe-mintpad", on);
-    if (!on || !mintEls) { return; }
-    mintEls.time.textContent = fmtClock(presentMs);
-    var into = presentMs - sealedMs;
-    var remain = Math.max(0, UWE_BLOCK_MS - into);
-    mintEls.next.textContent = walletReady ? fmtClock(remain) : "\u2014";
-    mintEls.earned.textContent = fmtNum(earnedSession);
-    mintEls.balance.textContent = walletReady ? fmtNum(balance) : "\u2014";
-  }
-
-  /* School rewards (Trevor's order, Dec 11, 2026): 10 coins for a finished
-     Learn workbook, 10 coins for a day's submitted School assignments.
-     Server-enforced once per label by uwe_append_reward (uwe-school-coins.sql). */
-  var UWE_REWARD_COINS = 10;
-  var rewarding = false;
-  function earnReward(label) {
-    label = String(label == null ? "" : label).replace(/^\s+|\s+$/g, "");
-    if (!label) { return Promise.resolve({ status: "error" }); }
-    if (!session) { return Promise.resolve({ status: "signed-out" }); }
-    if (walletMissing) { return Promise.resolve({ status: "not-connected" }); }
-    if (rewarding) { return Promise.resolve({ status: "busy" }); }
-    rewarding = true;
-    function proceed() {
-      var newSeq = headSeq + 1;
-      var newBal = balance + UWE_REWARD_COINS;
-      return sha256Hex(canonical({
-        user_id: session.user.id, seq: newSeq, kind: "school", amount: UWE_REWARD_COINS,
-        balance_after: newBal, transfer_id: "", counterparty: label, seal_hash: "", prev_hash: headHash
-      })).then(function (hash) {
-        return client().rpc("uwe_append_reward", {
-          p_label: label, p_entry_hash: hash, p_prev_hash: headHash, p_balance_after: newBal
-        }).then(function (res) {
-          rewarding = false;
-          if (res.error) {
-            var msg = (res.error.message || "") + " " + (res.error.details || "");
-            loadWallet();
-            return { status: msg.indexOf("already earned") >= 0 ? "already" : "error" };
-          }
-          balance = newBal; headHash = hash; headSeq = newSeq;
-          renderBalances(); renderLedger();
-          return { status: "earned", amount: UWE_REWARD_COINS };
-        });
-      }).catch(function () { rewarding = false; loadWallet(); return { status: "error" }; });
-    }
-    if (!walletReady) { return Promise.resolve(loadWallet()).then(proceed); }
-    return proceed();
-  }
-  window.UWEarn = earnReward;
-  function sealBlock() {
-    if (sealing || !session || !walletReady || walletMissing) { return; }
-    if (presentMs - sealedMs < UWE_BLOCK_MS) { renderDesk(); return; }
-    sealing = true;
-    var c = client();
-    var newSeq = headSeq + 1;
-    var newBal = balance + UWE_COINS_PER_BLOCK;
-    sha256Hex(canonical({
-      user_id: session.user.id, seq: newSeq, kind: "mined", amount: UWE_COINS_PER_BLOCK,
-      balance_after: newBal, transfer_id: "", counterparty: "", seal_hash: "", prev_hash: headHash
-    })).then(function (hash) {
-      return c.rpc("uwe_append_own", {
-        p_kind: "mined", p_amount: UWE_COINS_PER_BLOCK, p_transfer_id: null,
-        p_counterparty: null, p_entry_hash: hash, p_prev_hash: headHash,
-        p_balance_after: newBal, p_seal_hash: null, p_seal_kind: null
-      }).then(function (res) {
-        if (res.error) { throw res.error; }
-        balance = newBal; headHash = hash; headSeq = newSeq;
-        sealedMs += UWE_BLOCK_MS; blocksSession += 1; earnedSession += UWE_COINS_PER_BLOCK;
-        sSet("uweSealedMs", String(sealedMs)); sSet("uweBlocksSession", String(blocksSession));
-        sSet("uweEarnedSession", String(earnedSession));
-        sealing = false;
-        renderBalances(); renderDesk(); renderLedger();
-        sealBlock(); /* another block may already be due */
-      });
-    }).catch(function () {
-      sealing = false;
-      loadWallet(); /* re-sync the chain head, then the tick will retry */
-    });
-  }
-  setInterval(function () {
-    var now = Date.now();
-    if (lastTick === null) { lastTick = now; return; }
-    var delta = now - lastTick;
-    lastTick = now;
-    if (session && document.visibilityState === "visible") {
-      presentMs += delta;
-      sSet("uwePresentMs", String(presentMs));
-      sealBlock();
-    }
-    if ($("mine-status")) { renderDesk(); }
-    renderMintBar();
-  }, 1000);
-  document.addEventListener("visibilitychange", function () { lastTick = Date.now(); renderDesk(); });
 
   /* ---------- auth: join / sign in / sign out ---------- */
   function authErrorText(err, mode) {
@@ -551,7 +179,7 @@
 
   /* ---------- signed-in / signed-out surfaces ---------- */
   function renderSession() {
-    renderChip(); renderBalances(); renderDesk();
+    renderChip();
     var askPanel = $("ask-panel");
     if (askPanel) {
       var joinWrap = $("ask-join-wrap"), memberWrap = $("ask-member-wrap");
@@ -579,7 +207,6 @@
         }
       } else { area.hidden = true; forms.hidden = false; }
     }
-    if (session) { loadWallet(); } else { renderLedger(); }
   }
 
 
@@ -756,7 +383,7 @@
 
   /* ---------- homepage: logo entrance + the ask ---------- */
   function closeEntrance() {
-    doorOpen = true; renderMintBar();
+    
     var p = $("ask-panel"), i = $("intro");
     if (p) { p.hidden = true; p.classList.remove("overlay"); }
     if (i) { i.classList.remove("backdrop"); i.hidden = true; }
@@ -934,7 +561,7 @@
         if (si) { si.hidden = false; }
       });
     }
-    if (!intro) { doorOpen = true; renderSession(); renderMintBar(); return; }
+    if (!intro) { renderSession(); return; }
     var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     /* Trevor, Dec 11, 2026 (launch night, refined): the entrance animation
        plays, and THEN the main page loads with the log-in / sign-up panel on
@@ -943,14 +570,13 @@
        asks once per session. Join / sign-in also lives in the menu, and
        membership is needed only at the Intelligence Desk. */
     function routeAfterIntro() { return false; }
-    if (reduced) { doorOpen = true; intro.hidden = true; renderSession(); showAsk(); return; }
+    if (reduced) { intro.hidden = true; renderSession(); showAsk(); return; }
     intro.hidden = false;
     introStarStop = startIntroStars();
     var finished = false;
     function finish() {
       if (finished) { return; }
       finished = true;
-      doorOpen = true;
       intro.classList.add("done");
       renderSession();
       var willAsk = askPanel && !session && !sGet("uweAskDismissed");
@@ -964,107 +590,6 @@
     /* Trevor, Dec 11, 2026: the entrance plays through — no skip button,
        no click-to-dismiss, no Escape, and it plays on every visit. */
     setTimeout(finish, 3400);
-  }
-
-  /* ---------- wallet-to-wallet sends + the typed seal ----------
-   Trevor, Dec 12, 2026: the camera seal video is removed — the seal is a
-   typed confirmation only. No camera opens, no photo is taken. */
-  var pendingSend = null;   /* {to, amount, transferId} */
-  function wireSend() {
-    var form = $("send-form"); if (!form) { return; }
-    var toEl = $("send-email"), amtEl = $("send-amount"), status = $("send-status");
-    var review = $("send-review"), reviewText = $("review-text");
-    var sealStatus = $("seal-status");
-    var typeWrap = $("seal-type-wrap"),
-        typeInput = $("seal-type-input"), typeBtn = $("seal-type-confirm");
-
-    function resetReview() {
-      pendingSend = null;
-      if (review) { review.hidden = true; }
-      if (typeWrap) { typeWrap.hidden = true; }
-      if (sealStatus) { sealStatus.textContent = ""; }
-    }
-    var cancelBtn = $("send-cancel");
-    if (cancelBtn) { cancelBtn.addEventListener("click", function () { resetReview(); status.textContent = "Send cancelled — no coins moved."; }); }
-
-    form.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      status.textContent = "";
-      resetReview();
-      if (!session) { status.textContent = "Sign in first — sends happen from your wallet."; return; }
-      if (walletMissing) { status.textContent = "Sends open when the member database is connected."; return; }
-      var to = normEmail(toEl.value);
-      var amount = parseInt(amtEl.value, 10);
-      if (!EMAIL_RE.test(to)) { status.textContent = "Please add the recipient's login email."; toEl.focus(); return; }
-      if (to === normEmail(session.user.email)) { status.textContent = "You can't send coins to yourself."; return; }
-      if (!amount || amount < 1) { status.textContent = "Please add a whole number of coins, at least 1."; amtEl.focus(); return; }
-      if (amount > balance) { status.textContent = "That's more than your balance of " + fmtNum(balance) + " coins — no coins were sent."; return; }
-      pendingSend = { to: to, amount: amount, transferId: null };
-      reviewText.innerHTML = "You are sending <strong>" + fmtNum(amount) + " United World Earth Coins</strong> to <strong>" +
-        esc(to) + "</strong>. Your balance after: <strong>" + fmtNum(balance - amount) + "</strong> coins. " +
-        "The send is sealed at the moment of the transaction (next step) and written as a chained pair of ledger entries — one in your wallet, one in theirs.";
-      review.hidden = false;
-      review.scrollIntoView({ block: "nearest" });
-    });
-
-    var sealStart = $("seal-start");
-    if (sealStart) {
-      sealStart.addEventListener("click", function () {
-        if (!pendingSend) { return; }
-        if (typeWrap) { typeWrap.hidden = false; }
-        sealStatus.textContent = "The seal is a typed confirmation: type SEND below to seal this send. The ledger entry will be marked honestly — seal: device confirmation. No camera opens and no photo is taken.";
-        if (typeInput) { typeInput.focus(); }
-      });
-    }
-    if (typeBtn) {
-      typeBtn.addEventListener("click", function () {
-        if (!pendingSend) { return; }
-        if (String(typeInput.value || "").trim().toUpperCase() !== "SEND") {
-          sealStatus.textContent = "Please type SEND exactly, to confirm this send.";
-          typeInput.focus();
-          return;
-        }
-        executeSend({ hash: null, kind: "device" });
-      });
-    }
-    function executeSend(seal) {
-      var c = client();
-      var send = pendingSend;
-      if (!c || !send || !session) { return; }
-      send.transferId = (crypto.randomUUID ? crypto.randomUUID() :
-        "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (ch) {
-          var r = Math.random() * 16 | 0;
-          return (ch === "x" ? r : (r & 0x3 | 0x8)).toString(16);
-        }));
-      var newSeq = headSeq + 1;
-      var newBal = balance - send.amount;
-      sha256Hex(canonical({
-        user_id: session.user.id, seq: newSeq, kind: "sent", amount: send.amount,
-        balance_after: newBal, transfer_id: send.transferId, counterparty: send.to,
-        seal_hash: seal.hash || "", prev_hash: headHash
-      })).then(function (hash) {
-        return c.rpc("uwe_transfer", {
-          p_to_email: send.to, p_amount: send.amount, p_transfer_id: send.transferId,
-          p_entry_hash: hash, p_prev_hash: headHash, p_balance_after: newBal,
-          p_seal_hash: seal.hash, p_seal_kind: seal.kind
-        }).then(function (res) {
-          if (res.error) { throw res.error; }
-          balance = newBal; headHash = hash; headSeq = newSeq;
-          status.textContent = "Sent — " + fmtNum(send.amount) + " coins to " + send.to +
-            ", sealed and chained in both wallets. Your new balance: " + fmtNum(balance) + ".";
-          form.reset();
-          resetReview();
-          renderBalances(); renderLedger();
-        });
-      }).catch(function (err) {
-        var m = String((err && err.message) || "");
-        status.textContent = /member yet|Not enough|yourself|chain head|seal/i.test(m) ?
-          m.replace(/^.*?:\s*/, "") :
-          "The send did not go through — no coins moved. Please try again in a moment.";
-        resetReview();
-        loadWallet();
-      });
-    }
   }
 
   /* ---------- removal requests (the project's established table) ---------- */
@@ -1099,28 +624,6 @@
     });
   }
 
-  /* ---------- public issuance counter (Currency page) ---------- */
-  function loadStats() {
-    var minedEl = $("stat-mined"); if (!minedEl) { return; }
-    fetch(SB_URL + "/rest/v1/uwe_stats?select=total_mined,coins_in_wallets,wallets", {
-      headers: { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY }
-    }).then(function (r) { if (!r.ok) { throw new Error("stats"); } return r.json(); })
-      .then(function (rows) {
-        if (!rows || !rows.length) { throw new Error("stats"); }
-        var s = rows[0];
-        minedEl.textContent = fmtNum(Number(s.total_mined) || 0);
-        var w = $("stat-wallets"); if (w) { w.textContent = fmtNum(Number(s.coins_in_wallets) || 0); }
-        var n = $("stat-count"); if (n) { n.textContent = fmtNum(Number(s.wallets) || 0); }
-        var note = $("stats-note");
-        if (note) { note.textContent = "Live from the platform's own ledger — aggregate totals only. This record shows counts, never anything about any member."; }
-      })
-      .catch(function () {
-        minedEl.textContent = "—";
-        var note = $("stats-note");
-        if (note) { note.textContent = "The issuance counter reads live from the ledger once the member database is connected (one staged SQL run). Until then it shows nothing rather than a made-up number."; }
-      });
-  }
-
   /* ---------- wire everything ---------- */
   wireJoin({ form: "ask-form", email: "ask-email", password: "ask-password", consent: "ask-consent", status: "ask-status" });
   wireSignIn({ form: "si-form", email: "si-email", password: "si-password", status: "si-status", onSuccess: function () { closeEntrance(); } });
@@ -1128,9 +631,7 @@
   wireJoin({ form: "join-form", email: "j-email", password: "j-password", name: "j-name", consent: "j-consent", status: "j-status" });
   wireSignIn({ form: "signin-form", email: "s-email", password: "s-password", status: "s-status" });
   wireForgot("s-forgot", "s-email", "s-status");
-  wireSend();
   wireRemoval();
-  loadStats();
   var so = $("m-signout"); if (so) { so.addEventListener("click", signOut); }
   var aso = $("ask-signout"); if (aso) { aso.addEventListener("click", signOut); }
 
@@ -1143,12 +644,10 @@
     });
     c0.auth.onAuthStateChange(function (_event, sess) {
       session = sess || null;
-      walletReady = false;
       renderSession();
     });
   } else {
     renderSession();
     initIntro();
   }
-  renderDesk();
 })();
